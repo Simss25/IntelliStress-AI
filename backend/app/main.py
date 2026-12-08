@@ -10,7 +10,8 @@ from .training import train
 from .prediction import predict
 ROOT=Path(__file__).resolve().parents[2]; STORE=Path(os.getenv('INTELLISTRESS_STORE',str(ROOT/'backend'/'data'))); STORE.mkdir(parents=True,exist_ok=True); MODELS=STORE/'models'; MODELS.mkdir(exist_ok=True)
 logging.basicConfig(level=logging.INFO); log=logging.getLogger('intellistress'); lock=threading.RLock(); job={'state':'idle','stage':'Ready'}
-app=FastAPI(title='IntelliStress AI',version='1.0.0'); app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5500','http://localhost:5500'],allow_methods=['*'],allow_headers=['*'])
+app=FastAPI(title='IntelliStress AI',version='1.0.0'); FRONTEND_ORIGINS=['http://127.0.0.1:5500','http://localhost:5500','https://intellistress-frontend.onrender.com']
+app.add_middleware(CORSMiddleware,allow_origins=FRONTEND_ORIGINS,allow_methods=['*'],allow_headers=['*'])
 def now(): return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def write(p,v):
     tmp=p.with_suffix('.tmp');tmp.write_text(json.dumps(v,allow_nan=False));tmp.replace(p)
@@ -139,7 +140,7 @@ def simulate():
     p,m=require_model(); rng=np.random.default_rng(); vals={c:float(np.clip(r['mean']+rng.normal(0,r['std']*.5),r['min'],r['max'])) for c,r in m['reference'].items()};return sensor(Sensor(values=vals,source='SIMULATED — demonstration only'))
 @app.websocket('/ws/live')
 async def live(ws:WebSocket):
-    if ws.headers.get('origin') not in ('http://127.0.0.1:5500','http://localhost:5500',None):await ws.close(code=1008);return
+    if ws.headers.get('origin') not in (*FRONTEND_ORIGINS,None):await ws.close(code=1008);return
     await ws.accept()
     try:
         while True:
